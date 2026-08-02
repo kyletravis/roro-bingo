@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Grannie Roro's Bingo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, "Comic Sans MS", "Marker Felt", cursive, sans-serif;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(255,255,255,.35) 0, transparent 40%),
+      radial-gradient(circle at 85% 70%, rgba(255,255,255,.25) 0, transparent 40%),
+      linear-gradient(160deg, #a8e6cf 0%, #dcedc1 35%, #ffd3b6 70%, #ffaaa5 100%);
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px);
+    color: #5b3a1e;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow-x: hidden;
+  }
+
+  .teacup-float { position: absolute; font-size: 2rem; opacity: .35; pointer-events: none; animation: bob 6s ease-in-out infinite; }
+  @keyframes bob { 0%,100%{ transform: translateY(0) rotate(-6deg);} 50%{ transform: translateY(-14px) rotate(6deg);} }
+
+  header {
+    text-align: center;
+    width: 100%;
+  }
+  h1 {
+    font-size: clamp(1.6rem, 6vw, 2.4rem);
+    letter-spacing: 1px;
+    text-shadow: 0 2px 0 #fff, 0 3px 6px rgba(0,0,0,.15);
+  }
+  .tagline { font-size: .95rem; opacity: .85; margin-top: 3px; }
+
+  .card {
+    width: 100%;
+    max-width: 430px;
+    background: rgba(255,255,255,.55);
+    border: 3px solid #f6f7d4;
+    border-radius: 22px;
+    padding: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+    backdrop-filter: blur(3px);
+  }
+
+  .letters {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+    margin-bottom: 5px;
+  }
+  .letter {
+    text-align: center;
+    font-weight: 800;
+    font-size: 1.3rem;
+    color: #fff;
+    -webkit-text-stroke: 1px rgba(0,0,0,.15);
+    text-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+  .letter:nth-child(1){ color:#e5736b; }
+  .letter:nth-child(2){ color:#e8a33d; }
+  .letter:nth-child(3){ color:#5b9bd5; }
+  .letter:nth-child(4){ color:#6fbf73; }
+  .letter:nth-child(5){ color:#c67cc0; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    background: #fffaf0;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    box-shadow: inset 0 0 0 2px #efe3c8;
+    font-size: clamp(1.1rem, 5vw, 1.6rem);
+    font-weight: 700;
+    color: #6b4a2b;
+    transition: transform .15s;
+    touch-action: manipulation;
+  }
+  .cell:active { transform: scale(.92); }
+
+  .cell .token {
+    position: absolute;
+    inset: 3px;
+    border-radius: 10px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    font-size: clamp(1.5rem, 9vw, 2.6rem);
+    background: linear-gradient(160deg, #ffd86b, #f7b733);
+    box-shadow: 0 3px 8px rgba(0,0,0,.25), inset 0 0 0 2px #fff;
+    animation: pop .3s ease;
+  }
+  .cell .token .n {
+    font-size: clamp(.55rem, 2.4vw, .75rem);
+    color: #7a4a00;
+    font-weight: 800;
+    background: #fff;
+    border-radius: 20px;
+    padding: 1px 7px;
+    line-height: 1.4;
+    box-shadow: inset 0 0 0 1px #e0c060;
+  }
+  @keyframes pop { 0%{ transform: scale(.3); opacity:0;} 100%{ transform: scale(1); opacity:1;} }
+
+  .cell.marked .token { display: flex; }
+  .cell.marked .num { visibility: hidden; }
+  .cell.free { background: #f7f3e3; }
+  .cell.free .token { display: flex; background: linear-gradient(160deg, #c7f0c9, #8fd18f); }
+  .cell.free .n { color:#2f6b2f; }
+
+  .panel {
+    width: 100%;
+    max-width: 430px;
+    margin-top: 12px;
+    background: rgba(255,255,255,.6);
+    border: 2px solid #f6f7d4;
+    border-radius: 18px;
+    padding: 10px 12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.15);
+    backdrop-filter: blur(3px);
+  }
+
+  .caller {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .callout {
+    font-size: 1.5rem;
+    font-weight: 800;
+    background:#fff;
+    border-radius: 14px;
+    padding: 6px 16px;
+    box-shadow: inset 0 0 0 2px #e0d4b6;
+    min-width: 118px;
+    text-align: center;
+    color:#5b3a1e;
+  }
+  .btn {
+    font-family: inherit;
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #fff;
+    border: none;
+    border-radius: 40px;
+    padding: 10px 18px;
+    box-shadow: 0 4px 10px rgba(0,0,0,.25);
+    transition: transform .1s;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  .btn:active { transform: scale(.94); }
+  .btn-primary { background: linear-gradient(160deg,#6fbf73,#4a9e50); }
+  .btn-gold   { background: linear-gradient(160deg,#ffd86b,#f0a832); color:#6b4a2b; }
+  .btn-rose   { background: linear-gradient(160deg,#e88a7a,#c96957); }
+  .btn-blue   { background: linear-gradient(160deg,#7db6e8,#5b8fd6); }
+
+  .curtain {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .called {
+    font-size: .95rem;
+    font-weight: 700;
+    color: #6b4a2b;
+    background: rgba(255,255,255,.7);
+    border-radius: 30px;
+    padding: 6px 12px;
+    box-shadow: inset 0 0 0 1px #e0d4b6;
+    min-height: 1.4em;
+    flex: 1;
+    text-align: center;
+    min-width: 120px;
+  }
+
+  .progress { height: 8px; background:#e6dcc3; border-radius: 20px; margin-top: 8px; overflow:hidden; }
+  .progress i { display:block; height:100%; width:0%; background: linear-gradient(90deg,#ffd86b,#e88a7a); border-radius:20px; transition: width .3s; }
+
+  footer { font-size: .8rem; opacity:.8; text-align:center; margin-top: 12px; line-height:1.5; }
+
+  .modal {
+    position: fixed; inset:0; background: rgba(0,0,0,.55);
+    display:none; align-items:center; justify-content:center;
+    z-index:50; padding: 20px;
+  }
+  .modal.show { display:flex; }
+  .modal-box {
+    background: linear-gradient(170deg, #fffdf6, #fdf3d8);
+    border-radius: 24px; padding: 28px 24px; max-width: 380px; width:100%;
+    text-align:center; box-shadow: 0 20px 60px rgba(0,0,0,.4);
+    border: 3px solid #f6f7d4;
+  }
+  .modal-box .big { font-size: 3.2rem; margin-bottom: 8px; }
+  .modal-box h2 { font-size: 1.8rem; color:#c96957; margin-bottom: 8px; }
+  .modal-box p { font-size: 1.05rem; margin-bottom: 16px; color:#6b4a2b; }
+  .confetti { position: fixed; top:-20px; width:10px; height:16px; z-index:60; border-radius:2px; opacity:.9; pointer-events:none; }
+</style>
+</head>
+<body>
+
+<span class="teacup-float" style="top:8%; left:6%;">🍹</span>
+<span class="teacup-float" style="top:30%; right:6%; animation-delay:.8s;">🐦</span>
+<span class="teacup-float" style="bottom:18%; left:8%; animation-delay:1.6s;">🐿️</span>
+<span class="teacup-float" style="bottom:40%; right:10%; animation-delay:2.4s;">🌸</span>
+<span class="teacup-float" style="top:60%; left:14%; animation-delay:3.2s;">🫖</span>
+<span class="teacup-float" style="bottom:65%; right:8%; animation-delay:4s;">🌻</span>
+
+<header>
+  <h1>🌼 Grannie Roro's Bingo 🐦</h1>
+  <div class="tagline">Birds, flowers &amp; sweet iced tea — let&apos;s play!</div>
+</header>
+
+<div class="card">
+  <div class="letters">
+    <div class="letter">B</div><div class="letter">I</div><div class="letter">N</div><div class="letter">G</div><div class="letter">O</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<div class="panel">
+  <div class="caller">
+    <button class="btn btn-primary" id="btnCall">🎲 Call a number</button>
+    <div class="callout" id="callout">Let&apos;s go!</div>
+  </div>
+  <div class="curtain">
+    <span class="called" id="calledNow">Tap the button to call numbers</span>
+    <button class="btn btn-gold" id="btnNew">✨ New card</button>
+  </div>
+  <div class="caller" style="justify-content:center; margin-top:6px;">
+    <button class="btn btn-rose" id="btnClear">🧹 Reset marks</button>
+    <button class="btn btn-blue" id="btnHistory">📜 Past numbers</button>
+    <button class="btn btn-blue" id="btnSound">🔔 Sound: On</button>
+  </div>
+  <div class="progress"><i id="prog"></i></div>
+</div>
+
+<footer>
+  <div id="status">I called: 0 &nbsp;•&nbsp; You marked the called numbers</div>
+</footer>
+
+<div class="modal" id="winModal">
+  <div class="modal-box">
+    <div class="big">🎉</div>
+    <h2>BINGO!</h2>
+    <p id="winText">Well done, sweetheart! You won! 🏆</p>
+    <button class="btn btn-gold" id="btnWinClose" style="font-size:1.1rem; padding:12px 26px;">I won 🎉 Yay!</button>
+  </div>
+</div>
+
+<div class="modal" id="histModal">
+  <div class="modal-box">
+    <div class="big">📜</div>
+    <h2>Numbers called</h2>
+    <div id="histList" style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-bottom:14px; max-height:40vh; overflow:auto;"></div>
+    <button class="btn btn-blue" id="btnHistClose">Close</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const EMOTES = ['🐦','🐤','🦉','🦜','🦋','🐝','🐌','🐞','🐿️','🌟','🌷','🌹','🌻','🌸','🌼','🍀','🫖','🍹','🧁','🍰','🍓','🩷','💐','🌿','🌺','🦋'];
+  const RANGES = { B:[1,15], I:[16,30], N:[31,45], G:[46,60], O:[61,75] };
+  const LETTERS = ['B','I','N','G','O'];
+  let card = [];
+  let called = new Set();
+  let callOrder = [];
+  let marks = {};
+  const gridEl = document.getElementById('grid');
+  const callout = document.getElementById('callout');
+  const calledNow = document.getElementById('calledNow');
+  const status = document.getElementById('status');
+  const prog = document.getElementById('prog');
+  let soundOn = true;
+  let won = false;
+
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let actx = null;
+  function beep(freq, dur, type){
+    if(!soundOn) return;
+    try{
+      if(!actx) actx = new AudioCtx();
+      if(actx.state === 'suspended') actx.resume();
+      const o = actx.createOscillator();
+      const g = actx.createGain();
+      o.type = type || 'sine';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.2, actx.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + dur);
+    }catch(e){}
+  }
+  const chime = ()=>{ beep(392,.12); setTimeout(()=>beep(523,.12),110); setTimeout(()=>beep(659,.18),220); };
+  const ding  = ()=>{ beep(880,.5); setTimeout(()=>beep(1175,.6),150); };
+
+  function rand(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+  function makeCard(){
+    const cols = [];
+    LETTERS.forEach((L,ci)=>{
+      const [lo,hi]=RANGES[L];
+      const nums = [];
+      for(let n=lo;n<=hi;n++) nums.push(n);
+      shuffle(nums);
+      cols[ci] = nums.slice(0,5);
+    });
+    card = [];
+    for(let r=0;r<5;r++){
+      const row=[];
+      for(let c=0;c<5;c++){
+        row[c] = (r===2&&c===2) ? 'FREE' : cols[c][r];
+      }
+      card[r]=row;
+    }
+  }
+
+  function emote(){ return EMOTES[Math.floor(Math.random()*EMOTES.length)]; }
+
+  function render(){
+    gridEl.innerHTML = '';
+    for(let r=0;r<5;r++){
+      for(let c=0;c<5;c++){
+        const val = card[r][c];
+        const isFree = val==='FREE';
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        if(isFree) cell.classList.add('free');
+        const nEl = document.createElement('span');
+        nEl.className = 'num';
+        nEl.textContent = isFree ? 'FREE' : val;
+        const token = document.createElement('span');
+        token.className = 'token';
+        token.innerHTML = (isFree ? '🍀' : emote()) + `<span class="n">${isFree?'FREE':val}</span>`;
+        cell.appendChild(nEl);
+        cell.appendChild(token);
+        cell.addEventListener('click', ()=>{
+          if(isFree || won) return;
+          toggleCell(c,r);
+        });
+        if(!isFree && marks[val]){
+          cell.classList.add('marked');
+        }
+        gridEl.appendChild(cell);
+      }
+    }
+  }
+
+  function toggleCell(c,r){
+    const val = card[r][c];
+    if(isCalled(val)){
+      marks[val] = !marks[val];
+      render();
+      if(marks[val]) { beep(700,.09); checkWin(); }
+    } else {
+      beep(300,.15,'square');
+      brieflyFlash(callout,'Tap a number I call first! ☝️');
+    }
+  }
+
+  function isCalled(v){ return v!=='FREE' && called.has(v); }
+
+  function checkWin(){
+    for(let r=0;r<5;r++){
+      if(rowCol(card[r])) return win('row');
+    }
+    for(let c=0;c<5;c++){
+      const col=[card[0][c],card[1][c],card[2][c],card[3][c],card[4][c]];
+      if(rowCol(col)) return win('col');
+    }
+    const d1=[card[0][0],card[1][1],card[2][2],card[3][3],card[4][4]];
+    const d2=[card[0][4],card[1][3],card[2][2],card[3][1],card[4][0]];
+    if(rowCol(d1)) return win('diag');
+    if(rowCol(d2)) return win('diag');
+  }
+  function rowCol(arr){
+    let m=0;
+    for(const v of arr){
+      if(v==='FREE'){ m++; continue; }
+      if(marks[v]) m++;
+    }
+    return m===5;
+  }
+  let confettiOn = false;
+  function win(){
+    won = true;
+    ding();
+    confetti();
+    document.getElementById('winModal').classList.add('show');
+  }
+  function confetti(){
+    for(let i=0;i<80;i++){
+      const d=document.createElement('div');
+      d.className='confetti';
+      d.style.left=Math.random()*100+'vw';
+      d.style.background=['#ffd86b','#e88a7a','#6fbf73','#7db6e8','#c67cc0'][i%5];
+      d.style.animation=`fall ${2+Math.random()*2}s ${Math.random()*2}s linear forwards`;
+      document.body.appendChild(d);
+      setTimeout(()=>d.remove(),5000);
+    }
+  }
+  const styleSheet=document.createElement('style');
+  styleSheet.textContent='@keyframes fall{ to{ transform: translateY(110vh) rotate(720deg);} }';
+  document.head.appendChild(styleSheet);
+
+  function brieflyFlash(el,msg){
+    const old = el.textContent;
+    el.textContent = msg;
+    setTimeout(()=>{ if(el.isSameNode(callout)) el.textContent= old==='Let\'s go!'?'Let\'s go!':old; },1500);
+  }
+
+  function callNumber(){
+    if(called.size>=75){ callout.textContent='All done! 🎉'; return; }
+    let n;
+    do{ n=rand(1,75); }while(called.has(n));
+    called.add(n);
+    callOrder.push(n);
+    const L = LETTERS.find((x,ci)=>{ const[lo,hi]=RANGES[x]; return n>=lo&&n<=hi; });
+    callout.textContent = L + ' ' + n;
+    const e = emote();
+    calledNow.textContent = (called.size>1?'Last: ':'') + 'Called ' + L + n + ' ' + e;
+    chime();
+    prog.style.width = (called.size/75*100)+'%';
+    status.textContent = 'I called: ' + called.size + '  •  found on your card? tap & mark it!';
+    // auto nothing; user taps
+  }
+
+  document.getElementById('btnCall').addEventListener('click', callNumber);
+  document.getElementById('btnNew').addEventListener('click', ()=>{
+    makeCard(); marks={}; called=new Set(); callOrder=[]; won=false;
+    calledNow.textContent='Tap the button to call numbers';
+    callout.textContent='Let\'s go!';
+    prog.style.width='0%'; status.textContent='Fresh new card — I called: 0';
+    render(); beep(500,.1); beep(700,.1);
+  });
+  document.getElementById('btnClear').addEventListener('click', ()=>{
+    marks={}; won=false; called=new Set(); callOrder=[]; render(); beep(400,.12,'triangle');
+    calledNow.textContent='All cleared — fresh start!';
+    prog.style.width='0%';
+    status.textContent='I called: 0';
+  });
+  document.getElementById('btnSound').addEventListener('click', function(){
+    soundOn=!soundOn;
+    this.textContent = '🔔 Sound: ' + (soundOn?'On':'Off');
+    if(soundOn) ding();
+  });
+  document.getElementById('btnWinClose').addEventListener('click', ()=>{
+    document.getElementById('winModal').classList.remove('show');
+  });
+  document.getElementById('btnHistClose').addEventListener('click', ()=>{
+    document.getElementById('histModal').classList.remove('show');
+  });
+  document.getElementById('btnHistory').addEventListener('click', showHistory);
+  function showHistory(){
+    const list = document.getElementById('histList');
+    list.innerHTML = '';
+    const color = {B:'#e5736b',I:'#e8a33d',N:'#5b9bd5',G:'#6fbf73',O:'#c67cc0'};
+    if(callOrder.length===0){
+      list.innerHTML = '<p style="width:100%; opacity:.8; font-size:1rem;">No numbers called yet</p>';
+      document.getElementById('histModal').classList.add('show');
+      return;
+    }
+    LETTERS.forEach((L,ci)=>{
+      const group = document.createElement('div');
+      group.style.cssText = 'flex:1 1 30%; min-width:60px; text-align:center;';
+      const head = document.createElement('div');
+      head.textContent = L;
+      head.style.cssText = 'font-weight:800; font-size:1.4rem; color:#fff; border-radius:10px 10px 0 0; padding:3px; -webkit-text-stroke:1px rgba(0,0,0,.15);';
+      head.style.background = color[L];
+      group.appendChild(head);
+      const body = document.createElement('div');
+      body.style.cssText = 'background:#fffaf0; border-radius:0 0 10px 10px; padding:8px; border:2px solid #f0e6cd; min-height:50px;';
+      const nums = callOrder.filter(n=>n>=RANGES[L][0]&&n<=RANGES[L][1])
+        .sort((a,b)=>a-b);
+      if(nums.length===0){
+        body.innerHTML = '<div style="opacity:.4; padding:4px;">—</div>';
+      } else {
+        nums.forEach(n=>{
+          const chip = document.createElement('span');
+          chip.textContent = n;
+          chip.style.cssText = 'display:inline-block; background:#fff; border:2px solid ' + color[L] + '; border-radius:20px; padding:2px 8px; margin:3px; font-weight:800; color:#6b4a2b; font-size:.95rem;';
+          body.appendChild(chip);
+        });
+      }
+      group.appendChild(body);
+      list.appendChild(group);
+    });
+    document.getElementById('histModal').classList.add('show');
+  }
+
+  makeCard();
+  render();
+})();
+</script>
+</body>
+</html>
