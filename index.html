@@ -202,6 +202,17 @@
 
   footer { font-size: .8rem; opacity:.8; text-align:center; margin-top: 12px; line-height:1.5; }
 
+  .vs { text-align:center; font-size:1.05rem; font-weight:800; margin-bottom:8px; }
+  .vs span { opacity:.55; margin:0 4px; }
+  .difficulty { display:flex; gap:8px; justify-content:center; margin-bottom:8px; }
+  .difficulty .btn { flex:1; padding:8px 6px; font-size:.95rem; background:#d9cfb5; color:#6b4a2b; box-shadow:none; }
+  .difficulty .btn.active { background: linear-gradient(160deg,#6fbf73,#4a9e50); color:#fff; box-shadow:0 4px 10px rgba(0,0,0,.25); }
+  .judyStatus { text-align:center; font-weight:800; font-size:1rem; color:#c96957; margin-top:8px; min-height:1.5em; }
+  .judyCard { display:grid; grid-template-columns:repeat(5,1fr); gap:3px; margin-top:6px; }
+  .judyCell { aspect-ratio:1; background:#e4d7f7; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:.8rem; font-weight:700; color:#5b3a1e; box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); }
+  .judyCell.marked { background:linear-gradient(160deg,#f0b0d8,#d86fb0); color:#fff; }
+  .judyCell.free { background:#d8f0d8; }
+
   .modal {
     position: fixed; inset:0; background: rgba(0,0,0,.55);
     display:none; align-items:center; justify-content:center;
@@ -232,6 +243,7 @@
 <header>
   <h1>🌼 Grannie Roro's Bingo 🐦</h1>
   <div class="tagline">Birds, flowers &amp; sweet iced tea — let&apos;s play!</div>
+  <div class="vs">👵 Roro <span>vs</span> 🤖 Judy</div>
 </header>
 
 <div class="card">
@@ -242,6 +254,11 @@
 </div>
 
 <div class="panel">
+  <div class="difficulty">
+    <button class="btn" data-diff="easy">😊 Easy</button>
+    <button class="btn active" data-diff="medium">🙂 Medium</button>
+    <button class="btn" data-diff="hard">😈 Hard</button>
+  </div>
   <div class="caller">
     <button class="btn btn-primary" id="btnCall">🎲 Call a number</button>
     <div class="callout" id="callout">Let&apos;s go!</div>
@@ -256,6 +273,8 @@
     <button class="btn btn-blue" id="btnSound">🔔 Sound: On</button>
   </div>
   <div class="progress"><i id="prog"></i></div>
+  <div class="judyStatus" id="judyStatus">🤖 Judy is ready — she has her own card!</div>
+  <div class="judyCard" id="judyCard"></div>
 </div>
 
 <footer>
@@ -268,6 +287,15 @@
     <h2>BINGO!</h2>
     <p id="winText">Well done, sweetheart! You won! 🏆</p>
     <button class="btn btn-gold" id="btnWinClose" style="font-size:1.1rem; padding:12px 26px;">I won 🎉 Yay!</button>
+  </div>
+</div>
+
+<div class="modal" id="judyModal">
+  <div class="modal-box">
+    <div class="big">🤖</div>
+    <h2 style="color:#8a5bbf;">JUDY WINS!</h2>
+    <p id="judyText">Beep boop — Judy beat you to BINGO! 🤖 Better luck next round!</p>
+    <button class="btn btn-blue" id="btnJudyClose" style="font-size:1.1rem; padding:12px 26px;">Rematch 🔁</button>
   </div>
 </div>
 
@@ -296,6 +324,20 @@
   const prog = document.getElementById('prog');
   let soundOn = true;
   let won = false;
+
+  let judyCard = [];
+  let judyMarks = {};
+  let judyWon = false;
+  let judyLineDone = false;
+  let judyLineCallCount = 0;
+  let difficulty = 'medium';
+  const STRATEGY = {
+    easy:   { mark:0.55, delay:5 },
+    medium: { mark:0.85, delay:1 },
+    hard:   { mark:1,    delay:0 }
+  };
+  const judyCardEl = document.getElementById('judyCard');
+  const judyStatusEl = document.getElementById('judyStatus');
 
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   let actx = null;
@@ -340,7 +382,123 @@
     }
   }
 
+  function makeJudyCard(){
+    while(true){
+      const cols = [];
+      LETTERS.forEach((L,ci)=>{
+        const [lo,hi]=RANGES[L];
+        const nums=[];
+        for(let n=lo;n<=hi;n++) nums.push(n);
+        shuffle(nums);
+        cols[ci]=nums.slice(0,5);
+      });
+      const cand=[];
+      for(let r=0;r<5;r++){
+        const row=[];
+        for(let c=0;c<5;c++){
+          row[c]=(r===2&&c===2)?'FREE':cols[c][r];
+        }
+        cand[r]=row;
+      }
+      const same = cand.flat().filter(v=>v!=='FREE').every(v=>!card.flat().includes(v));
+      if(!same){ judyCard=cand; return; }
+    }
+  }
+
   function emote(){ return EMOTES[Math.floor(Math.random()*EMOTES.length)]; }
+
+  function renderJudyCard(){
+    judyCardEl.innerHTML = '';
+    for(let r=0;r<5;r++){
+      for(let c=0;c<5;c++){
+        const v = judyCard[r][c];
+        const d = document.createElement('div');
+        d.className = 'judyCell';
+        if(v==='FREE') d.classList.add('free');
+        if(judyMarks[v]) d.classList.add('marked');
+        if(v==='FREE'){ d.textContent = '🍀'; }
+        else { d.textContent = judyMarks[v] ? '✅' : v; }
+        judyCardEl.appendChild(d);
+      }
+    }
+  }
+
+  function judyLinesComplete(){
+    for(let r=0;r<5;r++){
+      let m=0;
+      for(let c=0;c<5;c++){ const v=judyCard[r][c]; if(v==='FREE'||judyMarks[v]) m++; }
+      if(m===5) return true;
+    }
+    for(let c=0;c<5;c++){
+      let m=0;
+      for(let r=0;r<5;r++){ const v=judyCard[r][c]; if(v==='FREE'||judyMarks[v]) m++; }
+      if(m===5) return true;
+    }
+    let d1=0,d2=0;
+    for(let i=0;i<5;i++){
+      const a=judyCard[i][i]; const b=judyCard[i][4-i];
+      if(a==='FREE'||judyMarks[a]) d1++;
+      if(b==='FREE'||judyMarks[b]) d2++;
+    }
+    return d1===5||d2===5;
+  }
+
+  function judyMark(){
+    if(won||judyWon||called.size===0) return;
+    const s = STRATEGY[difficulty];
+    for(let r=0;r<5;r++){
+      for(let c=0;c<5;c++){
+        const v=judyCard[r][c];
+        if(v!=='FREE' && called.has(v) && !judyMarks[v] && Math.random()<s.mark){
+          judyMarks[v]=true;
+        }
+      }
+    }
+    if(judyLinesComplete() && !judyLineDone){
+      judyLineDone=true;
+      judyLineCallCount=called.size;
+    }
+    if(judyLinesComplete() && (called.size-judyLineCallCount)>=s.delay){
+      judyWin();
+      return;
+    }
+    updateJudyStatus();
+  }
+
+  function updateJudyStatus(){
+    const s = STRATEGY[difficulty];
+    const ndiff = {easy:'😊',medium:'🙂',hard:'😈'};
+    if(judyWon){ return; }
+    if(judyLinesComplete()){
+      judyStatusEl.textContent = ndiff[difficulty]+' Judy is SO close... next number!';
+      return;
+    }
+    const cnt = Object.keys(judyMarks).length;
+    judyStatusEl.textContent = '🤖 Judy ('+ndiff[difficulty]+'): '+cnt+' matched'+(cnt===1?'':'es')+' • Mark chance '+Math.round(s.mark*100)+'%';
+  }
+
+  function judyWin(){
+    if(judyWon) return;
+    judyWon=true;
+    const msg = {
+      easy:'Judy slipped one past you! 🤖 Try a harder Judy next time!',
+      medium:'Beep boop — Judy beat you to BINGO! 🤖',
+      hard:'Judy is UNSTOPPABLE! 😈 She crushed it!'
+    }[difficulty];
+    document.getElementById('judyText').textContent = msg;
+    document.getElementById('judyModal').classList.add('show');
+    beep(500,.15,'sawtooth'); setTimeout(()=>beep(400,.2,'sawtooth'),200);
+  }
+
+  function resetJudy(){
+    judyMarks={};
+    judyWon=false;
+    judyLineDone=false;
+    judyLineCallCount=0;
+    makeJudyCard();
+    renderJudyCard();
+    updateJudyStatus();
+  }
 
   function render(){
     gridEl.innerHTML = '';
@@ -447,6 +605,8 @@
     chime();
     prog.style.width = (called.size/75*100)+'%';
     status.textContent = 'I called: ' + called.size + '  •  found on your card? tap & mark it!';
+    renderJudyCard();
+    judyMark();
     // auto nothing; user taps
   }
 
@@ -456,6 +616,7 @@
     calledNow.textContent='Tap the button to call numbers';
     callout.textContent='Let\'s go!';
     prog.style.width='0%'; status.textContent='Fresh new card — I called: 0';
+    resetJudy();
     render(); beep(500,.1); beep(700,.1);
   });
   document.getElementById('btnClear').addEventListener('click', ()=>{
@@ -463,6 +624,7 @@
     calledNow.textContent='All cleared — fresh start!';
     prog.style.width='0%';
     status.textContent='I called: 0';
+    resetJudy();
   });
   document.getElementById('btnSound').addEventListener('click', function(){
     soundOn=!soundOn;
@@ -471,6 +633,18 @@
   });
   document.getElementById('btnWinClose').addEventListener('click', ()=>{
     document.getElementById('winModal').classList.remove('show');
+  });
+  document.getElementById('btnJudyClose').addEventListener('click', ()=>{
+    document.getElementById('judyModal').classList.remove('show');
+  });
+  document.querySelectorAll('.difficulty .btn').forEach(b=>{
+    b.addEventListener('click', function(){
+      document.querySelectorAll('.difficulty .btn').forEach(x=>x.classList.remove('active'));
+      this.classList.add('active');
+      difficulty = this.dataset.diff;
+      beep(660,.08); beep(880,.08);
+      updateJudyStatus();
+    });
   });
   document.getElementById('btnHistClose').addEventListener('click', ()=>{
     document.getElementById('histModal').classList.remove('show');
@@ -514,6 +688,7 @@
   }
 
   makeCard();
+  resetJudy();
   render();
 })();
 </script>
