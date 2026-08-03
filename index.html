@@ -341,11 +341,32 @@
 
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   let actx = null;
+
+  function unlockAudio(){
+    if(!AudioCtx) return;
+    if(!actx) actx = new AudioCtx();
+    if(actx.state === 'suspended'){
+      actx.resume().catch(()=>{});
+    }
+  }
+
+  function ensureAudio(){
+    if(!soundOn) return;
+    if(!actx) actx = new AudioCtx();
+    if(actx.state === 'suspended') actx.resume().catch(()=>{});
+  }
+
+  document.addEventListener('pointerdown', unlockAudio, {passive:true});
+  document.addEventListener('touchend', unlockAudio, {passive:true});
+  document.addEventListener('visibilitychange', ()=>{
+    if(!document.hidden && actx && actx.state === 'suspended') actx.resume().catch(()=>{});
+  });
+
   function beep(freq, dur, type){
     if(!soundOn) return;
     try{
-      if(!actx) actx = new AudioCtx();
-      if(actx.state === 'suspended') actx.resume();
+      ensureAudio();
+      if(actx.state === 'suspended') return;
       const o = actx.createOscillator();
       const g = actx.createGain();
       o.type = type || 'sine';
