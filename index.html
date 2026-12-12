@@ -421,7 +421,8 @@
         }
         cand[r]=row;
       }
-      const same = cand.flat().filter(v=>v!=='FREE').every(v=>!card.flat().includes(v));
+      const flat = card.flat();
+      const same = cand.flat().every((v,i)=>v===flat[i]);
       if(!same){ judyCard=cand; return; }
     }
   }
@@ -565,6 +566,7 @@
   function isCalled(v){ return v!=='FREE' && called.has(v); }
 
   function checkWin(){
+    if(won || judyWon) return;
     for(let r=0;r<5;r++){
       if(rowCol(card[r])) return win('row');
     }
