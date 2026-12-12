@@ -330,6 +330,7 @@
   let judyWon = false;
   let judyLineDone = false;
   let judyLineCallCount = 0;
+  let judyWaitingAt = 0; // call count at which Judy paused to let a tie go to the player
   let difficulty = 'medium';
   const STRATEGY = {
     easy:   { mark:0.55, delay:5 },
@@ -481,10 +482,32 @@
       judyLineCallCount=called.size;
     }
     if(judyLinesComplete() && (called.size-judyLineCallCount)>=s.delay){
+      // Ties go to the player: if this same call also completed a line on the
+      // player's card, Judy waits until the next call so the player can mark it.
+      if(judyWaitingAt!==called.size && playerTiedThisCall()){
+        judyWaitingAt=called.size;
+        judyStatusEl.textContent='🤖 Judy has BINGO... but so do you! Mark it before the next call!';
+        return;
+      }
       judyWin();
       return;
     }
     updateJudyStatus();
+  }
+
+  function playerCanBingo(calledSet){
+    const ok = v => v==='FREE' || calledSet.has(v);
+    for(let i=0;i<5;i++){
+      if(card[i].every(ok)) return true;
+      if(card.every(row=>ok(row[i]))) return true;
+    }
+    return [0,1,2,3,4].every(i=>ok(card[i][i])) || [0,1,2,3,4].every(i=>ok(card[i][4-i]));
+  }
+
+  // True if the latest call is the one that first made a BINGO possible on the player's card.
+  function playerTiedThisCall(){
+    const before = new Set(callOrder.slice(0,-1));
+    return playerCanBingo(called) && !playerCanBingo(before);
   }
 
   function updateJudyStatus(){
@@ -517,6 +540,7 @@
     judyWon=false;
     judyLineDone=false;
     judyLineCallCount=0;
+    judyWaitingAt=0;
     makeJudyCard();
     renderJudyCard();
     updateJudyStatus();
